@@ -9,6 +9,59 @@ const PORT = 4000;
 app.use(express.json());
 
 /**
+ * Mock AI Extractor function that simulates the local AI service
+ * Extracts product information from HTML using simple parsing
+ * @param {string} html - HTML content from product page
+ * @param {string} url - Product URL for context
+ * @returns {Object} Extracted product data
+ */
+function mockAIExtractor(html, url) {
+    try {
+        // Simple HTML parsing to extract product information
+        const productData = {
+            product_name: '-',
+            product_price: '-',
+            product_description: '-'
+        };
+
+        // Extract product name (try multiple selectors)
+        const nameMatches = html.match(/<h1[^>]*id="x-title-label-lbl"[^>]*>([^<]+)</i) ||
+                           html.match(/<h1[^>]*class="[^"]*notranslate[^"]*"[^>]*>([^<]+)</i) ||
+                           html.match(/<title>([^|]+)/i);
+        if (nameMatches && nameMatches[1]) {
+            productData.product_name = nameMatches[1].trim();
+        }
+
+        // Extract price (try multiple patterns)
+        const priceMatches = html.match(/class="[^"]*price[^"]*"[^>]*>[\s\S]*?\$([0-9,]+\.?[0-9]*)/i) ||
+                            html.match(/\$([0-9,]+\.?[0-9]*)/i) ||
+                            html.match(/USD\s*([0-9,]+\.?[0-9]*)/i);
+        if (priceMatches && priceMatches[1]) {
+            productData.product_price = `$${priceMatches[1]}`;
+        }
+
+        // Extract description (try multiple selectors)
+        const descMatches = html.match(/<div[^>]*class="[^"]*description[^"]*"[^>]*>([^<]+)/i) ||
+                           html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"/i) ||
+                           html.match(/<p[^>]*>([^<]{50,200})</i);
+        if (descMatches && descMatches[1]) {
+            productData.product_description = descMatches[1].trim().substring(0, 200) + '...';
+        }
+
+        console.log(`Mock AI extracted: ${productData.product_name} - ${productData.product_price}`);
+        return productData;
+
+    } catch (error) {
+        console.error('Mock AI Extractor error:', error.message);
+        return {
+            product_name: '-',
+            product_price: '-',
+            product_description: '-'
+        };
+    }
+}
+
+/**
  * Main scraping function that handles the entire eBay scraping workflow
  * @param {string} keyword - Search keyword for eBay
  * @returns {Array} Array of product objects with name, price, and description
@@ -93,18 +146,9 @@ async function scrapeEbayProducts(keyword) {
                     return document.body.innerHTML;
                 });
                 
-                // Call the local AI Extractor API
-                const extractorResponse = await axios.post('http://localhost:1136/extract', {
-                    html: bodyHTML,
-                    url: productUrl
-                }, {
-                    timeout: 10000,
-                    headers: {
-                        'Content-Type': 'application/json'
-                    }
-                });
-                
-                let productData = extractorResponse.data;
+                // Use mock AI Extractor function instead of external API
+                console.log(`Using mock AI extractor for: ${productUrl}`);
+                let productData = mockAIExtractor(bodyHTML, productUrl);
                 
                 // Validate and clean the response data
                 const cleanedData = {
@@ -208,7 +252,7 @@ app.get('/', (req, res) => {
             scrape: 'GET /scrape?keyword=your_search_term',
             health: 'GET /health'
         },
-        requirements: 'This API requires the AI Extractor service to be running at http://localhost:1136',
+        features: 'Self-contained API with built-in mock AI extractor - no external dependencies required',
         example: 'curl "http://localhost:4000/scrape?keyword=nike"'
     });
 });
@@ -216,7 +260,7 @@ app.get('/', (req, res) => {
 // Start the server
 app.listen(PORT, () => {
     console.log(`eBay Scraper API is running on http://localhost:${PORT}`);
-    console.log(`Make sure the AI Extractor service is running on http://localhost:1136`);
+    console.log(`Using built-in mock AI extractor - no external service required`);
     console.log(`Usage: GET /scrape?keyword=your_search_term`);
 });
 

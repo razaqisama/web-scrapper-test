@@ -35,7 +35,7 @@ async function testAPI() {
         
         console.log('\n🎉 All basic API tests passed!');
         console.log('\n📝 To test full scraping functionality:');
-        console.log('1. Make sure the AI Extractor service is running at http://localhost:1136');
+        console.log('1. The API uses built-in mock AI extractor - no external service needed');
         console.log('2. Run: curl "http://localhost:4000/scrape?keyword=test"');
         
     } catch (error) {

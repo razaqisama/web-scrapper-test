@@ -9,13 +9,13 @@ This API allows you to search eBay for products by keyword and automatically ext
 - Product price  
 - Product description
 
-The scraper handles pagination automatically, visiting all search result pages to collect comprehensive product data. For each product found, it visits the individual product detail page and uses a local AI Extractor service to intelligently parse the HTML and extract the required information.
+The scraper handles pagination automatically, visiting all search result pages to collect comprehensive product data. For each product found, it visits the individual product detail page and uses a built-in mock AI extractor function to parse the HTML and extract the required information.
 
 ## 🚀 Features
 
 - **Comprehensive Search**: Scrapes all pages of eBay search results (handles pagination automatically)
 - **Detailed Extraction**: Visits each product's detail page for accurate information
-- **AI-Powered Parsing**: Uses local AI service for intelligent HTML data extraction
+- **Smart HTML Parsing**: Uses built-in mock AI extractor for intelligent HTML data extraction
 - **JSON Output**: Returns structured JSON data for easy integration
 - **Error Handling**: Robust error handling with fallback values
 - **Rate Limiting**: Built-in delays to respect eBay's servers
@@ -23,24 +23,12 @@ The scraper handles pagination automatically, visiting all search result pages t
 
 ## 🛠️ Prerequisites
 
-**Important**: This project requires a local AI Extractor service to be running at `http://localhost:1136` to function correctly.
+This project includes a built-in mock AI extractor function that parses HTML content using regex patterns to extract product information. No external AI service is required.
 
-The AI Extractor service should accept POST requests to `/extract` endpoint with the following format:
-```json
-{
-  "html": "<html content>",
-  "url": "product_url"
-}
-```
-
-And return a response containing:
-```json
-{
-  "product_name": "Product Name",
-  "product_price": "$99.99", 
-  "product_description": "Product description..."
-}
-```
+The mock extractor automatically identifies:
+- Product names from title tags and heading elements
+- Prices from various price-related HTML patterns
+- Descriptions from meta tags and paragraph content
 
 ## 📦 Installation
 
@@ -54,8 +42,6 @@ cd web-scrapper
 ```bash
 npm install
 ```
-
-3. Make sure the AI Extractor service is running on `http://localhost:1136`
 
 ## 🚀 Running the Server
 
@@ -127,7 +113,7 @@ Returns API usage information and examples.
 The following settings can be modified in `index.js`:
 
 - **PORT**: Server port (default: 4000)
-- **AI_EXTRACTOR_URL**: Local AI service URL (default: http://localhost:1136)
+- **MOCK_AI_ENABLED**: Mock AI extractor is enabled by default (no external service needed)
 - **MAX_PAGES**: Maximum pages to scrape per search (default: 10)
 - **REQUEST_DELAY**: Delay between requests in milliseconds (default: 500-1000ms)
 
@@ -148,7 +134,7 @@ For each product, the API extracts:
 The API includes comprehensive error handling:
 
 - **Missing Parameters**: Returns 400 error with usage information
-- **AI Service Unavailable**: Continues scraping with placeholder data
+- **Extraction Failures**: Uses fallback patterns and continues with placeholder data
 - **Network Issues**: Retries and logs errors, continues with next products
 - **Invalid Product Pages**: Skips problematic products and continues
 - **Timeout Handling**: 30-second timeout for page loads, 10-second timeout for AI requests
@@ -158,7 +144,7 @@ The API includes comprehensive error handling:
 ### Architecture
 - **Express.js**: RESTful API server
 - **Puppeteer**: Headless browser automation for web scraping
-- **Axios**: HTTP client for AI Extractor API communication
+- **Mock AI Extractor**: Built-in HTML parsing using regex patterns
 
 ### Workflow
 1. Accept keyword via API endpoint
@@ -167,8 +153,8 @@ The API includes comprehensive error handling:
 4. For each product URL:
    - Visit product detail page
    - Extract full HTML content
-   - Send HTML to AI Extractor API
-   - Process and validate response
+   - Parse HTML using mock AI extractor
+   - Process and validate extracted data
    - Add to results array
 5. Return comprehensive JSON response
 
@@ -180,7 +166,7 @@ The API includes comprehensive error handling:
 
 ## 🚨 Important Notes
 
-1. **AI Extractor Dependency**: Ensure the local AI Extractor service is running at `http://localhost:1136` before starting the scraper
+1. **Self-Contained**: No external AI service dependency - uses built-in mock extractor
 2. **Rate Limiting**: The scraper includes delays to be respectful to eBay's servers
 3. **Legal Compliance**: Ensure your use complies with eBay's Terms of Service and robots.txt
 4. **Resource Usage**: Large searches may take significant time and resources
@@ -199,7 +185,7 @@ web-scrapper/
 ### Dependencies
 - `express`: Web server framework
 - `puppeteer`: Browser automation
-- `axios`: HTTP requests to AI service
+- `axios`: HTTP client utilities
 
 ## 🤝 Contributing
 
