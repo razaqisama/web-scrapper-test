@@ -65,16 +65,20 @@ The server will start on `http://localhost:4000`
 
 **Parameters**:
 - `keyword` (required): Search term for eBay products
+- `max_pages` (optional): Maximum number of pages to scrape (default: 10, maximum: 50)
 
-**Example**:
+**Examples**:
 ```bash
 curl "http://localhost:4000/scrape?keyword=nike"
+curl "http://localhost:4000/scrape?keyword=iphone&max_pages=3"
+curl "http://localhost:4000/scrape?keyword=laptop&max_pages=1"
 ```
 
 **Response**:
 ```json
 {
   "keyword": "nike",
+  "max_pages_scraped": 3,
   "total_products": 25,
   "scraping_duration_seconds": 45.2,
   "timestamp": "2024-01-15T10:30:00.000Z",
@@ -114,7 +118,7 @@ The following settings can be modified in `index.js`:
 
 - **PORT**: Server port (default: 4000)
 - **MOCK_AI_ENABLED**: Mock AI extractor is enabled by default (no external service needed)
-- **MAX_PAGES**: Maximum pages to scrape per search (default: 10)
+- **MAX_PAGES**: Maximum pages to scrape per search (default: 10, configurable via max_pages parameter)
 - **REQUEST_DELAY**: Delay between requests in milliseconds (default: 500-1000ms)
 
 ## 📊 Data Fields

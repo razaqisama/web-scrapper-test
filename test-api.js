@@ -33,10 +33,34 @@ async function testAPI() {
             }
         }
         
+        // Test 4: Invalid max_pages parameter
+        console.log('\n4️⃣ Testing max_pages parameter validation...');
+        try {
+            await axios.get(`${API_BASE}/scrape?keyword=test&max_pages=invalid`);
+        } catch (error) {
+            if (error.response && error.response.status === 400) {
+                console.log('✅ max_pages validation working: Invalid value properly rejected');
+            } else {
+                throw error;
+            }
+        }
+        
+        // Test 5: max_pages too large
+        try {
+            await axios.get(`${API_BASE}/scrape?keyword=test&max_pages=100`);
+        } catch (error) {
+            if (error.response && error.response.status === 400) {
+                console.log('✅ max_pages limit working: Large value properly rejected');
+            } else {
+                throw error;
+            }
+        }
+        
         console.log('\n🎉 All basic API tests passed!');
         console.log('\n📝 To test full scraping functionality:');
         console.log('1. The API uses built-in mock AI extractor - no external service needed');
         console.log('2. Run: curl "http://localhost:4000/scrape?keyword=test"');
+        console.log('3. With page limit: curl "http://localhost:4000/scrape?keyword=test&max_pages=2"');
         
     } catch (error) {
         console.error('❌ API test failed:', error.message);

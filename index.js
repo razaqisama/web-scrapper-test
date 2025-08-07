@@ -64,9 +64,10 @@ function mockAIExtractor(html, url) {
 /**
  * Main scraping function that handles the entire eBay scraping workflow
  * @param {string} keyword - Search keyword for eBay
+ * @param {number} maxPages - Maximum number of pages to scrape (default: 10)
  * @returns {Array} Array of product objects with name, price, and description
  */
-async function scrapeEbayProducts(keyword) {
+async function scrapeEbayProducts(keyword, maxPages = 10) {
     const browser = await puppeteer.launch({ 
         headless: true,
         args: ['--no-sandbox', '--disable-setuid-sandbox']
@@ -118,9 +119,9 @@ async function scrapeEbayProducts(keyword) {
             
             currentPage++;
             
-            // Safety limit to prevent infinite loops
-            if (currentPage > 10) {
-                console.log('Reached maximum page limit (10 pages)');
+            // Check if we've reached the maximum page limit
+            if (currentPage > maxPages) {
+                console.log(`Reached maximum page limit (${maxPages} pages)`);
                 break;
             }
             
@@ -197,19 +198,38 @@ async function scrapeEbayProducts(keyword) {
 // Phase 4: Main API Server Development
 app.get('/scrape', async (req, res) => {
     try {
-        const { keyword } = req.query;
+        const { keyword, max_pages } = req.query;
         
         if (!keyword) {
             return res.status(400).json({
                 error: 'Missing required parameter: keyword',
-                usage: 'GET /scrape?keyword=your_search_term'
+                usage: 'GET /scrape?keyword=your_search_term&max_pages=5'
             });
         }
         
-        console.log(`Starting scraping process for keyword: ${keyword}`);
+        // Parse and validate max_pages parameter
+        let maxPages = 10; // default value
+        if (max_pages) {
+            const parsedMaxPages = parseInt(max_pages, 10);
+            if (isNaN(parsedMaxPages) || parsedMaxPages < 1) {
+                return res.status(400).json({
+                    error: 'Invalid max_pages parameter: must be a positive integer',
+                    usage: 'GET /scrape?keyword=your_search_term&max_pages=5'
+                });
+            }
+            if (parsedMaxPages > 50) {
+                return res.status(400).json({
+                    error: 'max_pages parameter too large: maximum allowed is 50',
+                    usage: 'GET /scrape?keyword=your_search_term&max_pages=5'
+                });
+            }
+            maxPages = parsedMaxPages;
+        }
+        
+        console.log(`Starting scraping process for keyword: ${keyword}, max pages: ${maxPages}`);
         const startTime = Date.now();
         
-        const results = await scrapeEbayProducts(keyword);
+        const results = await scrapeEbayProducts(keyword, maxPages);
         
         const endTime = Date.now();
         const duration = (endTime - startTime) / 1000;
@@ -219,6 +239,7 @@ app.get('/scrape', async (req, res) => {
         // Return results in JSON format as required
         res.json({
             keyword: keyword,
+            max_pages_scraped: maxPages,
             total_products: results.length,
             scraping_duration_seconds: duration,
             timestamp: new Date().toISOString(),
@@ -249,11 +270,18 @@ app.get('/', (req, res) => {
     res.json({
         message: 'eBay Scraper API',
         usage: {
-            scrape: 'GET /scrape?keyword=your_search_term',
+            scrape: 'GET /scrape?keyword=your_search_term&max_pages=5',
             health: 'GET /health'
         },
+        parameters: {
+            keyword: 'Required - Search term for eBay products',
+            max_pages: 'Optional - Maximum pages to scrape (default: 10, max: 50)'
+        },
         features: 'Self-contained API with built-in mock AI extractor - no external dependencies required',
-        example: 'curl "http://localhost:4000/scrape?keyword=nike"'
+        examples: [
+            'curl "http://localhost:4000/scrape?keyword=nike"',
+            'curl "http://localhost:4000/scrape?keyword=iphone&max_pages=3"'
+        ]
     });
 });
 
@@ -261,7 +289,7 @@ app.get('/', (req, res) => {
 app.listen(PORT, () => {
     console.log(`eBay Scraper API is running on http://localhost:${PORT}`);
     console.log(`Using built-in mock AI extractor - no external service required`);
-    console.log(`Usage: GET /scrape?keyword=your_search_term`);
+    console.log(`Usage: GET /scrape?keyword=your_search_term&max_pages=5`);
 });
 
 module.exports = app;
