@@ -35,7 +35,7 @@ export GEMINI_API_KEY="your_api_key"
 export GOOGLE_GENERATIVE_AI_API_KEY="your_api_key"
 ```
 
-When Gemini is enabled, the extractor prompts the model to return a strict JSON object with `product_name`, `product_price`, and `product_description`. If the key is not set or the API call fails, it falls back to regex-based parsing.
+When Gemini is enabled, the extractor requests a strict JSON response using a response schema with the exact keys: `product_name`, `product_price`, and `product_description`. If the key is not set or the API call fails, it falls back to regex-based parsing.
 
 ## 📦 Installation
 

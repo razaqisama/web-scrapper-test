@@ -65,15 +65,12 @@ async function mockAIExtractor(html, url) { // keeping the same name for compati
 
         const systemInstruction = [
             'You are an information extraction engine.',
-            'Given raw HTML of an e-commerce product page, extract:',
-            '- product_name',
-            '- product_price',
-            '- product_description',
-            'Requirements:',
-            '- Return ONLY a strict JSON object with these exact keys.',
-            "- If a value is missing, empty, or you are uncertain, set it to '-' (a single hyphen).",
-            '- Prefer the product detail description content over boilerplate.',
-            '- Do not include any additional fields or commentary.'
+            'Given raw HTML of an e-commerce product page, extract a JSON object with EXACTLY these keys:',
+            '{\n  "product_name": string,\n  "product_price": string,\n  "product_description": string\n}',
+            'Rules:',
+            "- If a value is missing or uncertain, use '-' (single hyphen) as the value.",
+            '- Prefer the main product detail description over boilerplate.',
+            '- Do not include any other fields. Only those three keys.'
         ].join('\n');
 
         const userContent = `URL: ${url}\n\nHTML:\n\n${htmlSnippet}`;
@@ -84,8 +81,21 @@ async function mockAIExtractor(html, url) { // keeping the same name for compati
                 { role: 'user', parts: [{ text: systemInstruction }] },
                 { role: 'user', parts: [{ text: userContent }] }
             ],
-            // Keep thinking budget at 0 for speed/cost; adjust if needed
-            config: { thinkingConfig: { thinkingBudget: 0 } }
+            // Keep thinking budget at 0 for speed/cost; enforce structured JSON output
+            config: {
+                thinkingConfig: { thinkingBudget: 0 },
+                responseMimeType: 'application/json',
+                responseSchema: {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {
+                        product_name: { type: 'string' },
+                        product_price: { type: 'string' },
+                        product_description: { type: 'string' }
+                    },
+                    required: ['product_name', 'product_price', 'product_description']
+                }
+            }
         });
 
         let text = response?.text || '';
@@ -104,9 +114,9 @@ async function mockAIExtractor(html, url) { // keeping the same name for compati
         }
 
         const cleaned = {
-            product_name: parsed.product_name || parsed.name || parsed.title || '-',
-            product_price: parsed.product_price || parsed.price || parsed.cost || '-',
-            product_description: parsed.product_description || parsed.description || '-'
+            product_name: parsed.product_name,
+            product_price: parsed.product_price,
+            product_description: parsed.product_description
         };
 
         // Normalize empties to '-'
