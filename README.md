@@ -23,12 +23,19 @@ The scraper handles pagination automatically, visiting all search result pages t
 
 ## 🛠️ Prerequisites
 
-This project includes a built-in mock AI extractor function that parses HTML content using regex patterns to extract product information. No external AI service is required.
+This project includes a built-in extractor that uses Google's Gemini via `@google/genai` when an API key is provided, and falls back to a local regex parser when the key is missing.
 
-The mock extractor automatically identifies:
-- Product names from title tags and heading elements
-- Prices from various price-related HTML patterns
-- Descriptions from meta tags and paragraph content
+Set one of these environment variables before running to enable Gemini:
+
+```bash
+export GOOGLE_API_KEY="your_api_key"
+# or
+export GEMINI_API_KEY="your_api_key"
+# or
+export GOOGLE_GENERATIVE_AI_API_KEY="your_api_key"
+```
+
+When Gemini is enabled, the extractor prompts the model to return a strict JSON object with `product_name`, `product_price`, and `product_description`. If the key is not set or the API call fails, it falls back to regex-based parsing.
 
 ## 📦 Installation
 
@@ -117,7 +124,7 @@ Returns API usage information and examples.
 The following settings can be modified in `index.js`:
 
 - **PORT**: Server port (default: 4000)
-- **MOCK_AI_ENABLED**: Mock AI extractor is enabled by default (no external service needed)
+- **Gemini Integration**: Enabled automatically when `GOOGLE_API_KEY` / `GEMINI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` is set; otherwise falls back to regex
 - **MAX_PAGES**: Maximum pages to scrape per search (default: 10, configurable via max_pages parameter)
 - **REQUEST_DELAY**: Delay between requests in milliseconds (default: 500-1000ms)
 

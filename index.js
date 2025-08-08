@@ -9,55 +9,118 @@ const PORT = 4000;
 app.use(express.json());
 
 /**
- * Mock AI Extractor function that simulates the local AI service
- * Extracts product information from HTML using simple parsing
+ * Product extractor using Gemini via @google/genai with fallback to regex parsing.
+ * The Gemini API key is read from env: GOOGLE_API_KEY, GEMINI_API_KEY, or GOOGLE_GENERATIVE_AI_API_KEY.
  * @param {string} html - HTML content from product page
  * @param {string} url - Product URL for context
- * @returns {Object} Extracted product data
+ * @returns {Promise<Object>} Extracted product data
  */
-function mockAIExtractor(html, url) {
+async function mockAIExtractor(html, url) { // keeping the same name for compatibility
+    // If no API key is present, use the local regex fallback immediately
+    const apiKey = process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+
+    // Helper: lightweight regex fallback
+    const regexFallback = () => {
+        try {
+            const productData = { product_name: '-', product_price: '-', product_description: '-' };
+            const nameMatches = html.match(/<h1[^>]*id="x-title-label-lbl"[^>]*>([^<]+)</i) ||
+                               html.match(/<h1[^>]*class="[^"]*notranslate[^"]*"[^>]*>([^<]+)</i) ||
+                               html.match(/<title>([^|]+)/i);
+            if (nameMatches && nameMatches[1]) {
+                productData.product_name = nameMatches[1].trim();
+            }
+            const priceMatches = html.match(/class="[^"]*price[^"]*"[^>]*>[\s\S]*?\$([0-9,]+\.?[0-9]*)/i) ||
+                                html.match(/\$([0-9,]+\.?[0-9]*)/i) ||
+                                html.match(/USD\s*([0-9,]+\.?[0-9]*)/i);
+            if (priceMatches && priceMatches[1]) {
+                productData.product_price = `$${priceMatches[1]}`;
+            }
+            const descMatches = html.match(/<div[^>]*class="[^"]*description[^"]*"[^>]*>([^<]+)/i) ||
+                               html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"/i) ||
+                               html.match(/<p[^>]*>([^<]{50,200})</i);
+            if (descMatches && descMatches[1]) {
+                const text = descMatches[1].trim();
+                productData.product_description = (text.length > 200 ? text.substring(0, 200) + '...' : text);
+            }
+            console.log(`Regex fallback extracted: ${productData.product_name} - ${productData.product_price}`);
+            return productData;
+        } catch (e) {
+            return { product_name: '-', product_price: '-', product_description: '-' };
+        }
+    };
+
+    if (!apiKey) {
+        console.warn('Gemini API key not found. Using regex fallback extractor.');
+        return regexFallback();
+    }
+
     try {
-        // Simple HTML parsing to extract product information
-        const productData = {
-            product_name: '-',
-            product_price: '-',
-            product_description: '-'
+        // Dynamically import ESM-only SDK in CommonJS context
+        const { GoogleGenAI } = await import('@google/genai');
+        const ai = new GoogleGenAI({ apiKey });
+
+        // Trim HTML to a reasonable size to avoid excessive token usage
+        const MAX_HTML_CHARS = 120_000; // ~120k chars
+        const htmlSnippet = html.length > MAX_HTML_CHARS ? html.substring(0, MAX_HTML_CHARS) : html;
+
+        const systemInstruction = [
+            'You are an information extraction engine.',
+            'Given raw HTML of an e-commerce product page, extract:',
+            '- product_name',
+            '- product_price',
+            '- product_description',
+            'Requirements:',
+            '- Return ONLY a strict JSON object with these exact keys.',
+            "- If a value is missing, empty, or you are uncertain, set it to '-' (a single hyphen).",
+            '- Prefer the product detail description content over boilerplate.',
+            '- Do not include any additional fields or commentary.'
+        ].join('\n');
+
+        const userContent = `URL: ${url}\n\nHTML:\n\n${htmlSnippet}`;
+
+        const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: [
+                { role: 'user', parts: [{ text: systemInstruction }] },
+                { role: 'user', parts: [{ text: userContent }] }
+            ],
+            // Keep thinking budget at 0 for speed/cost; adjust if needed
+            config: { thinkingConfig: { thinkingBudget: 0 } }
+        });
+
+        let text = response?.text || '';
+        // Some models may return fenced code blocks. Extract JSON content safely.
+        const jsonMatch = text.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+            text = jsonMatch[0];
+        }
+
+        let parsed;
+        try {
+            parsed = JSON.parse(text);
+        } catch (_) {
+            console.warn('Gemini returned non-JSON text. Falling back to regex.', { preview: text?.slice(0, 120) });
+            return regexFallback();
+        }
+
+        const cleaned = {
+            product_name: parsed.product_name || parsed.name || parsed.title || '-',
+            product_price: parsed.product_price || parsed.price || parsed.cost || '-',
+            product_description: parsed.product_description || parsed.description || '-'
         };
 
-        // Extract product name (try multiple selectors)
-        const nameMatches = html.match(/<h1[^>]*id="x-title-label-lbl"[^>]*>([^<]+)</i) ||
-                           html.match(/<h1[^>]*class="[^"]*notranslate[^"]*"[^>]*>([^<]+)</i) ||
-                           html.match(/<title>([^|]+)/i);
-        if (nameMatches && nameMatches[1]) {
-            productData.product_name = nameMatches[1].trim();
-        }
+        // Normalize empties to '-'
+        Object.keys(cleaned).forEach(k => {
+            if (!cleaned[k] || cleaned[k] === '' || cleaned[k] === null || cleaned[k] === undefined) {
+                cleaned[k] = '-';
+            }
+        });
 
-        // Extract price (try multiple patterns)
-        const priceMatches = html.match(/class="[^"]*price[^"]*"[^>]*>[\s\S]*?\$([0-9,]+\.?[0-9]*)/i) ||
-                            html.match(/\$([0-9,]+\.?[0-9]*)/i) ||
-                            html.match(/USD\s*([0-9,]+\.?[0-9]*)/i);
-        if (priceMatches && priceMatches[1]) {
-            productData.product_price = `$${priceMatches[1]}`;
-        }
-
-        // Extract description (try multiple selectors)
-        const descMatches = html.match(/<div[^>]*class="[^"]*description[^"]*"[^>]*>([^<]+)/i) ||
-                           html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"/i) ||
-                           html.match(/<p[^>]*>([^<]{50,200})</i);
-        if (descMatches && descMatches[1]) {
-            productData.product_description = descMatches[1].trim().substring(0, 200) + '...';
-        }
-
-        console.log(`Mock AI extracted: ${productData.product_name} - ${productData.product_price}`);
-        return productData;
-
+        console.log(`Gemini extracted: ${cleaned.product_name} - ${cleaned.product_price}`);
+        return cleaned;
     } catch (error) {
-        console.error('Mock AI Extractor error:', error.message);
-        return {
-            product_name: '-',
-            product_price: '-',
-            product_description: '-'
-        };
+        console.error('Gemini extractor error. Falling back to regex.', error?.message || error);
+        return regexFallback();
     }
 }
 
@@ -147,9 +210,9 @@ async function scrapeEbayProducts(keyword, maxPages = 10) {
                     return document.body.innerHTML;
                 });
                 
-                // Use mock AI Extractor function instead of external API
-                console.log(`Using mock AI extractor for: ${productUrl}`);
-                let productData = mockAIExtractor(bodyHTML, productUrl);
+                // Use Gemini-backed extractor (with regex fallback inside)
+                console.log(`Extracting with Gemini (fallback enabled) for: ${productUrl}`);
+                let productData = await mockAIExtractor(bodyHTML, productUrl);
                 
                 // Validate and clean the response data
                 const cleanedData = {
