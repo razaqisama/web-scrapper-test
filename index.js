@@ -1,6 +1,9 @@
 const express = require('express');
 const puppeteer = require('puppeteer');
-const axios = require('axios');
+const dotenv = require('dotenv');
+
+dotenv.config();
+// const axios = require('axios');
 
 const app = express();
 const PORT = 4000;
